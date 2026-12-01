@@ -4,6 +4,16 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!--
+  v1.19.0 (2026-12-01)
+  - Light / dark dual mode on every screen (admin, coach, parent portal). A sun-moon button sits beside the version line
+    (top-right card corner on the parent page); the
+    choice is saved in localStorage, and with no saved choice the page follows the device's own prefers-color-scheme — set
+    before paint so a light phone does not flash dark first. Implementation: every colour now resolves through CSS variables,
+    with html[data-theme="light"] overriding surfaces, ink and borders while brand maroon/gold stay put. Two kinds of colour
+    deliberately do NOT flip: --on-brand / --on-gold (white or near-black text sitting on a maroon or gold fill, e.g. table
+    headers, active tabs) and the report card PDF, which is a printed document and stays white in both themes.
+    Requested by parents who found the all-black portal hard to read in daylight.
+
   v1.17.0 (2026-11-17)
   - Fees tab: "Copy Payment List (WhatsApp)" button. Builds a paste-ready payment list for the chosen month across ALL
     age groups, bucketed by actual age from IC (X TAHUN, no-IC players last under "TANPA IC"), one line per player —
@@ -96,7 +106,7 @@
   - "View Details (Table)" toggle — Excel-style table view
   - "By Age" view — players grouped by actual age from IC (tab currently hidden)
 -->
-<title>Player Management - Shah Alam City Academy v1.17.0</title>
+<title>Player Management - Shah Alam City Academy v1.19.0</title>
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
 :root {
@@ -115,52 +125,79 @@
   --green: #25D366;
   --green-dark: #1da851;
   --red-bright: #ff6b6b;
+  /* tokens that must NOT flip with the theme: text sitting on a brand-coloured fill */
+  --on-brand: #FFFFFF; --on-gold: #0D0D0D;
+  /* structural tokens — overridden by html[data-theme="light"] below */
+  --line: #2a2a2a; --line-2: #333; --line-strong: #444; --line-faint: rgba(255,255,255,0.07);
+  --line-brand: rgba(255,167,0,0.15);
+  --tint-gold: rgba(255,167,0,0.05); --tint-gold-strong: rgba(255,167,0,0.12);
+  --danger: #cc0000; --danger-hover: #e60000; --danger-line: #a00;
+  --warn: #e0a000; --ok: #1f9d55; --gold-ink: #FFA700;
+  --muted-text: #ccc; --body-text: #ddd; --footer-ink: #666;
+  --panel-bg: #161616; --card-2: #1e1e1e; --rate-bg: #222;
+  --chip-bg: #444; --chip-bg-strong: #6b6b6b; --fill-soft: #2a2a2a;
+}
+/* Light mode keeps brand maroon/gold but flips surfaces, ink and borders. */
+html[data-theme="light"] {
+  --white: #14181F; --off-white: #232A33; --black: #EEF1F5;
+  --dark: #FFFFFF; --dark-2: #F2F4F7; --gray: #5A6472; --gray-light: #333B45;
+  --green: #12A150; --red-bright: #C0392B;
+  --line: #DCE1E8; --line-2: #CDD4DE; --line-strong: #B9C1CC; --line-faint: rgba(0,0,0,0.08);
+  --line-brand: rgba(128,0,0,0.20);
+  --tint-gold: rgba(255,167,0,0.10); --tint-gold-strong: rgba(255,167,0,0.16);
+  --danger: #C0392B; --danger-hover: #A93226; --danger-line: #C0392B;
+  --warn: #8A5B00; --ok: #12784A; --gold-ink: #B46A00;
+  --muted-text: #4A5260; --body-text: #333B45; --footer-ink: #6B7280;
+  --panel-bg: #FFFFFF; --card-2: #F2F4F7; --rate-bg: #FFFFFF;
+  --chip-bg: #E3E7EC; --chip-bg-strong: #6B7280; --fill-soft: #E9EDF2;
 }
 body { font-family: 'Segoe UI', system-ui, Tahoma, Geneva, Verdana, sans-serif; padding: 20px; background: var(--black); color: var(--off-white); }
-.container { max-width: 800px; margin: 0 auto; background: var(--dark); padding: 20px; border-radius: 14px; position: relative; border: 1px solid rgba(255,167,0,0.15); }
+.container { max-width: 800px; margin: 0 auto; background: var(--dark); padding: 20px; border-radius: 14px; position: relative; border: 1px solid var(--line-brand); }
 h1 { margin-bottom: 0; color: var(--white); text-transform: uppercase; letter-spacing: 0.5px; font-size: 1.6rem; }
-h2 { margin: 4px 0 0; color: var(--gold); text-transform: uppercase; letter-spacing: 2px; font-size: 1.1rem; }
+h2 { margin: 4px 0 0; color: var(--gold-ink); text-transform: uppercase; letter-spacing: 2px; font-size: 1.1rem; }
 .brand-header { display: flex; align-items: center; gap: 15px; margin-bottom: 5px; }
 .club-logo { width: 64px; height: 64px; border-radius: 50%; flex-shrink: 0; }
 h3 { color: var(--white); margin-bottom: 10px; }
 h4 { color: var(--white); margin: 10px 0; }
 .hidden { display: none; }
 button { padding: 10px 20px; margin: 5px; cursor: pointer; border: none; border-radius: 4px; font-size: 14px; font-weight: 700; transition: 0.2s; }
-.btn-primary { background: var(--gold); color: var(--black); }
+.btn-primary { background: var(--gold); color: var(--on-gold); }
 .btn-primary:hover { background: var(--gold-light); }
-.btn-danger { background: #cc0000; color: white; }
-.btn-danger:hover { background: #e60000; }
-.btn-success { background: var(--maroon); color: var(--white); }
+.btn-danger { background: var(--danger); color: var(--on-brand); }
+.btn-danger:hover { background: var(--danger-hover); }
+.btn-success { background: var(--maroon); color: var(--on-brand); }
 .btn-success:hover { background: var(--maroon-dark); }
-.btn-secondary { background: var(--dark-2); color: var(--gray-light); border: 1px solid #444; }
-.btn-secondary:hover { border-color: var(--gold); color: var(--gold); }
-input, select { padding: 8px; margin: 5px; border: 1px solid #444; border-radius: 4px; font-size: 14px; background: var(--dark-2); color: var(--off-white); }
-textarea { background: var(--dark-2); color: var(--off-white); border: 1px solid #444; border-radius: 4px; font-family: inherit; }
+.btn-secondary { background: var(--dark-2); color: var(--gray-light); border: 1px solid var(--line-strong); }
+.btn-secondary:hover { border-color: var(--gold); color: var(--gold-ink); }
+input, select { padding: 8px; margin: 5px; border: 1px solid var(--line-strong); border-radius: 4px; font-size: 14px; background: var(--dark-2); color: var(--off-white); }
+textarea { background: var(--dark-2); color: var(--off-white); border: 1px solid var(--line-strong); border-radius: 4px; font-family: inherit; }
 input[type="checkbox"], input[type="radio"] { accent-color: var(--gold); }
 table { width: 100%; border-collapse: collapse; margin: 10px 0; }
-th, td { padding: 10px; text-align: left; border-bottom: 1px solid #2a2a2a; }
-th { background: var(--maroon-dark); color: var(--white); text-transform: uppercase; font-size: 12px; letter-spacing: 1px; }
-tr:hover td { background: rgba(255,167,0,0.05); }
-.player-row { display: flex; align-items: center; justify-content: space-between; padding: 10px; border-bottom: 1px solid #2a2a2a; }
+th, td { padding: 10px; text-align: left; border-bottom: 1px solid var(--line); }
+th { background: var(--maroon-dark); color: var(--on-brand); text-transform: uppercase; font-size: 12px; letter-spacing: 1px; }
+tr:hover td { background: var(--tint-gold); }
+.player-row { display: flex; align-items: center; justify-content: space-between; padding: 10px; border-bottom: 1px solid var(--line); }
 .player-name { flex: 1; color: var(--white); }
-.attendance-btn { padding: 8px 16px; margin: 0 5px; cursor: pointer; border: 2px solid #444; background: var(--dark-2); color: var(--gray-light); border-radius: 4px; font-weight: 700; }
+.attendance-btn { padding: 8px 16px; margin: 0 5px; cursor: pointer; border: 2px solid var(--line-strong); background: var(--dark-2); color: var(--gray-light); border-radius: 4px; font-weight: 700; }
 .attendance-btn.hadir { border-color: var(--green); color: var(--green); background: transparent; }
-.attendance-btn.tidak { border-color: #cc0000; color: var(--red-bright); background: transparent; }
-.attendance-btn.selected.hadir { background: var(--green-dark); border-color: var(--green-dark); color: white; }
-.attendance-btn.selected.tidak { background: #cc0000; border-color: #cc0000; color: white; }
+.attendance-btn.tidak { border-color: var(--danger); color: var(--red-bright); background: transparent; }
+.attendance-btn.selected.hadir { background: var(--green-dark); border-color: var(--green-dark); color: var(--on-brand); }
+.attendance-btn.selected.tidak { background: var(--danger); border-color: var(--danger); color: var(--on-brand); }
 .report-table td.absent { color: var(--red-bright); }
 .audience-row { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
 .audience-row span { font-size: 13px; color: var(--gray); }
-.aud-btn { padding: 8px 14px; font-size: 13px; background: var(--dark-2); color: var(--gray-light); border: 1px solid #333; border-radius: 4px; cursor: pointer; font-weight: 600; }
-.aud-btn.active { background: var(--gold); color: var(--black); border-color: var(--gold); }
-.site-footer { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; border-top: 1px solid rgba(255,255,255,0.07); padding-top: 22px; margin-top: 25px; font-size: 0.78rem; color: var(--gray); }
-.site-footer .gold { color: var(--gold); }
+.aud-btn { padding: 8px 14px; font-size: 13px; background: var(--dark-2); color: var(--gray-light); border: 1px solid var(--line-2); border-radius: 4px; cursor: pointer; font-weight: 600; }
+.aud-btn.active { background: var(--gold); color: var(--on-gold); border-color: var(--gold); }
+.site-footer { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; border-top: 1px solid var(--line-faint); padding-top: 22px; margin-top: 25px; font-size: 0.78rem; color: var(--gray); }
+.site-footer .gold { color: var(--gold-ink); }
 .tabs { display: flex; gap: 5px; row-gap: 8px; flex-wrap: wrap; margin-bottom: 20px; }
-.tab { padding: 10px 20px; cursor: pointer; border: 1px solid #333; background: var(--dark-2); color: var(--gray-light); border-radius: 4px 4px 0 0; font-weight: 700; }
-.tab.active { background: var(--gold); color: var(--black); border-color: var(--gold); }
-hr { border: none; border-top: 1px solid #2a2a2a; }
-#batchAddBox { background: var(--dark-2) !important; border: 1px solid #333; }
-a { color: var(--gold); }
+.tab { padding: 10px 20px; cursor: pointer; border: 1px solid var(--line-2); background: var(--dark-2); color: var(--gray-light); border-radius: 4px 4px 0 0; font-weight: 700; }
+.tab.active { background: var(--gold); color: var(--on-gold); border-color: var(--gold); }
+hr { border: none; border-top: 1px solid var(--line); }
+#batchAddBox { background: var(--dark-2) !important; border: 1px solid var(--line-2); }
+a { color: var(--gold-ink); }
+.theme-toggle { width: 34px; height: 34px; padding: 0; margin: 0 0 -8px 6px; border-radius: 50%; background: var(--fill-soft); border: 1px solid var(--line-strong); color: var(--gray-light); font-size: 15px; line-height: 1; cursor: pointer; vertical-align: middle; }
+.theme-toggle:hover { border-color: var(--gold); color: var(--gold-ink); }
 
 /* ===== MOBILE ===== */
 @media (max-width: 600px) {
@@ -187,15 +224,15 @@ a { color: var(--gold); }
 }
 
   /* assessment entry */
-  .rate-btn { min-width: 32px; padding: 5px 8px; margin: 2px; border: 1px solid #555; background: #222; color: #ccc; border-radius: 6px; cursor: pointer; font-size: 13px; }
+  .rate-btn { min-width: 32px; padding: 5px 8px; margin: 2px; border: 1px solid var(--line-strong); background: var(--rate-bg); color: var(--muted-text); border-radius: 6px; cursor: pointer; font-size: 13px; }
   .rate-btn:hover { border-color: var(--gold); }
-  .rate-btn.sel { background: var(--gold); color: #1a1a1a; border-color: var(--gold); font-weight: 800; }
+  .rate-btn.sel { background: var(--gold); color: var(--on-gold); border-color: var(--gold); font-weight: 800; }
   .rate-btn.na { min-width: 44px; }
-  .rate-btn.na.sel { background: #6b6b6b; color: #fff; border-color: #6b6b6b; }
-  .assess-cat { border: 1px solid #444; border-radius: 8px; padding: 12px; margin-bottom: 12px; background: #1e1e1e; }
-  .assess-cat .ch { display: flex; justify-content: space-between; font-weight: 700; color: #fff; margin-bottom: 6px; }
-  .assess-cat .ch .cw { color: var(--gold); }
-  .assess-skill { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 5px 0; border-bottom: 1px solid #2a2a2a; }
+  .rate-btn.na.sel { background: var(--chip-bg-strong); color: var(--on-brand); border-color: var(--chip-bg-strong); }
+  .assess-cat { border: 1px solid var(--line-strong); border-radius: 8px; padding: 12px; margin-bottom: 12px; background: var(--card-2); }
+  .assess-cat .ch { display: flex; justify-content: space-between; font-weight: 700; color: var(--white); margin-bottom: 6px; }
+  .assess-cat .ch .cw { color: var(--gold-ink); }
+  .assess-skill { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 5px 0; border-bottom: 1px solid var(--line); }
   .assess-skill .sn { flex: 1; min-width: 140px; font-size: .9rem; }
   .assess-skill .btns { display: flex; flex-wrap: wrap; }
   .assess-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; }
@@ -203,6 +240,17 @@ a { color: var(--gold); }
   .comp-box .big { font-size: 1.5rem; font-weight: 800; color: #1f4e8f; }
   .comp-box .band { font-size: .78rem; letter-spacing: .5px; text-transform: uppercase; color: #2a5f9e; font-weight: 700; }
 </style>
+<script>
+// Applied before paint so a light-mode device never flashes dark first.
+(function () {
+  try {
+    var saved = localStorage.getItem('sacaTheme');
+    var theme = (saved === 'light' || saved === 'dark') ? saved
+      : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    document.documentElement.setAttribute('data-theme', theme);
+  } catch (e) { document.documentElement.setAttribute('data-theme', 'dark'); }
+})();
+</script>
 </head>
 <body>
 
@@ -214,7 +262,9 @@ a { color: var(--gold); }
       <h2>Player Management System</h2>
     </div>
   </div>
-  <p style="color:#999;font-size:12px;margin-bottom:20px;">Version 1.17.0 <span id="envBadge"></span></p>
+  <p style="color:var(--gray);font-size:12px;margin-bottom:20px;">Version 1.19.0 <span id="envBadge"></span>
+    <button class="theme-toggle" id="themeToggle" onclick="toggleTheme()" title="Tukar tema / switch theme" aria-label="Toggle light or dark theme">🌙</button>
+  </p>
 
   <div id="loginView">
     <h3>Admin Login</h3>
@@ -274,12 +324,12 @@ a { color: var(--gold); }
         <button id="bulkDeleteBar" class="btn-danger hidden" style="margin-left:10px;" onclick="bulkRemovePlayers()">Remove Selected Players</button>
       </div>
 
-      <div id="batchAddBox" class="hidden" style="margin:15px 0;padding:15px;background:#1C1C1C;border-radius:4px;border:1px solid #333;">
+      <div id="batchAddBox" class="hidden" style="margin:15px 0;padding:15px;background:var(--dark-2);border-radius:4px;border:1px solid var(--line-2);">
         <h4>Quick Edit All Names</h4>
         <textarea id="batchNames" rows="8" style="width:100%;padding:10px;font-size:14px;" placeholder="Enter one name per line"></textarea>
         <button class="btn-success" onclick="batchAddPlayers()">Save</button>
         <button class="btn-secondary" onclick="toggleBatchAdd()">Cancel</button>
-        <p style="color:#999;font-size:12px;margin-top:5px;">One name per line. Existing names will not be duplicated.</p>
+        <p style="color:var(--gray);font-size:12px;margin-top:5px;">One name per line. Existing names will not be duplicated.</p>
       </div>
 
       <div id="playerList"></div>
@@ -327,18 +377,18 @@ a { color: var(--gold); }
 
       <hr style="margin:20px 0;">
       <button class="btn-danger" onclick="resetAgeGroupData()">Reset <span id="resetGroupLabel">U8</span> Player List</button>
-      <p style="color:#999;font-size:12px;margin-top:5px;">Removes all players in the selected age group. Requires admin password.</p>
+      <p style="color:var(--gray);font-size:12px;margin-top:5px;">Removes all players in the selected age group. Requires admin password.</p>
     </div>
 
     <div id="adminByAge" class="hidden">
       <h3>Players by Age</h3>
-      <p style="color:#999;font-size:12px;margin-bottom:15px;">Grouped by actual age calculated from IC number</p>
+      <p style="color:var(--gray);font-size:12px;margin-bottom:15px;">Grouped by actual age calculated from IC number</p>
       <div id="byAgeContent"></div>
     </div>
 
     <div id="adminAttendance" class="hidden">
       <h3>Attendance</h3>
-      <p style="color:#999;font-size:12px;margin-bottom:12px;">Coaches mark attendance on the field from the Coach page. This view is for checking records.</p>
+      <p style="color:var(--gray);font-size:12px;margin-bottom:12px;">Coaches mark attendance on the field from the Coach page. This view is for checking records.</p>
       <input type="date" id="adminDate" onchange="loadAdminAttendance()">
       <select id="adminAttAgeGroup" onchange="loadAdminAttendance()">
         <option value="U8">U8</option>
@@ -347,7 +397,7 @@ a { color: var(--gold); }
         <option value="U14">U14</option>
         <option value="U16">U16</option>
       </select>
-      <label style="margin-left:12px;font-size:13px;color:#ccc;cursor:pointer;">
+      <label style="margin-left:12px;font-size:13px;color:var(--muted-text);cursor:pointer;">
         <input type="checkbox" id="adminAttEdit" onchange="toggleAdminAttEdit()" style="width:auto;vertical-align:middle;"> Correct as admin
       </label>
       <div id="adminAttendanceList"></div>
@@ -399,7 +449,7 @@ a { color: var(--gold); }
 
       <div id="reportCard" class="hidden">
         <h4>Player Report Card</h4>
-        <p style="color:#999;font-size:12px;margin-bottom:15px;">Pick a player to open the assessment saved for that month, then download the report card. Coaches enter the ratings; admin can review and correct them here. <b>Download All</b> renders one PDF per player in the group for the chosen month and bundles them into a single <b>.zip</b> — the files stay separate, so each parent only ever receives their own child's card. Players without a saved assessment are skipped; download those individually once the coach has filled them in.</p>
+        <p style="color:var(--gray);font-size:12px;margin-bottom:15px;">Pick a player to open the assessment saved for that month, then download the report card. Coaches enter the ratings; admin can review and correct them here. <b>Download All</b> renders one PDF per player in the group for the chosen month and bundles them into a single <b>.zip</b> — the files stay separate, so each parent only ever receives their own child's card. Players without a saved assessment are skipped; download those individually once the coach has filled them in.</p>
         <div class="assess-bar">
           <select id="assessGroup" onchange="loadAssessPlayers()">
             <option value="U8">U8</option>
@@ -427,7 +477,7 @@ a { color: var(--gold); }
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px;">
           <button class="btn-success" id="batchCardBtn" onclick="downloadAllReportCards()">Download All Report Cards (this group, .zip)</button>
-          <span id="batchCardStatus" style="color:#999;font-size:12px;"></span>
+          <span id="batchCardStatus" style="color:var(--gray);font-size:12px;"></span>
         </div>
         <div id="assessEntry"></div>
       </div>
@@ -435,28 +485,28 @@ a { color: var(--gold); }
 
     <div id="adminAssessment" class="hidden">
       <h3>Assessment Criteria</h3>
-      <p style="color:#999;font-size:12px;margin-bottom:15px;">Position-based criteria used for monthly player reports. The same set applies to all age groups (U8–U16).</p>
+      <p style="color:var(--gray);font-size:12px;margin-bottom:15px;">Position-based criteria used for monthly player reports. The same set applies to all age groups (U8–U16).</p>
       <div style="margin-bottom:15px;">
         <button class="btn-success" onclick="seedRubrics()">Initialize / Reset Criteria</button>
-        <span style="color:#999;font-size:12px;margin-left:10px;">Writes the default GK &amp; Outfield criteria. Overwrites existing.</span>
+        <span style="color:var(--gray);font-size:12px;margin-left:10px;">Writes the default GK &amp; Outfield criteria. Overwrites existing.</span>
       </div>
       <div id="rubricViewer"></div>
     </div>
 
     <div id="adminCoaches" class="hidden">
       <h3>Coach Register</h3>
-      <p style="color:#999;font-size:12px;margin-bottom:15px;">Who coaches each age group — kept as a club record only. This does not control the coach login; that still uses the coach access code.</p>
+      <p style="color:var(--gray);font-size:12px;margin-bottom:15px;">Who coaches each age group — kept as a club record only. This does not control the coach login; that still uses the coach access code.</p>
       <div id="coachRegisterList"></div>
       <button class="btn-success" onclick="saveCoachRegister()" style="margin-top:12px;">Save</button>
 
       <hr style="margin:20px 0;">
       <h4>Coach Access Code</h4>
-      <p style="color:#999;font-size:12px;margin-bottom:8px;">Code coaches need to enter to view/mark attendance. Leave empty to disable coach access.</p>
+      <p style="color:var(--gray);font-size:12px;margin-bottom:8px;">Code coaches need to enter to view/mark attendance. Leave empty to disable coach access.</p>
       <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
         <input type="text" id="coachCodeSetting" placeholder="Set new coach code" style="flex:1;min-width:180px;">
         <button class="btn-success" onclick="saveCoachCode()">Save Code</button>
       </div>
-      <p id="coachCodeStatus" style="color:#999;font-size:12px;margin-top:8px;"></p>
+      <p id="coachCodeStatus" style="color:var(--gray);font-size:12px;margin-top:8px;"></p>
     </div>
 
     <div id="adminFees" class="hidden">
@@ -485,8 +535,8 @@ a { color: var(--gold); }
       <select id="feeYear"></select>
       <button class="btn-primary" onclick="loadFeeList()">Load</button>
       <button class="btn-secondary" onclick="copyPaymentListWhatsApp()">📋 Copy Payment List (WhatsApp)</button>
-      <span id="copyPayStatus" style="color:#999;font-size:12px;margin-left:6px;"></span>
-      <p style="color:#999;font-size:12px;margin:8px 0 0;">Salin senarai bayaran <b>SEMUA kumpulan</b> untuk bulan terpilih, disusun ikut umur (TAHUN) — yang dah bayar ada ✅, yang belum kosong. Paste terus kat group WhatsApp.</p>
+      <span id="copyPayStatus" style="color:var(--gray);font-size:12px;margin-left:6px;"></span>
+      <p style="color:var(--gray);font-size:12px;margin:8px 0 0;">Salin senarai bayaran <b>SEMUA kumpulan</b> untuk bulan terpilih, disusun ikut umur (TAHUN) — yang dah bayar ada ✅, yang belum kosong. Paste terus kat group WhatsApp.</p>
       <div id="feeList"></div>
       <div id="feeSaveBar" class="hidden" style="margin-top:15px;">
         <button class="btn-success" onclick="saveFeePayments()">Save Payment Status</button>
@@ -496,7 +546,7 @@ a { color: var(--gold); }
 
   <div id="coachView" class="hidden">
     <button class="btn-secondary" onclick="backToLogin()" style="position:absolute;top:20px;right:20px;">Logout</button>
-    <div style="display:inline-block;background:var(--maroon);color:var(--white);padding:6px 16px;border-radius:20px;font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase;margin-bottom:12px;">🏃 Coach Page · <span id="coachGroupDisplay"></span><span id="coachNameDisplay" style="text-transform:none;letter-spacing:0;font-weight:400;"></span></div>
+    <div style="display:inline-block;background:var(--maroon);color:var(--on-brand);padding:6px 16px;border-radius:20px;font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase;margin-bottom:12px;">🏃 Coach Page · <span id="coachGroupDisplay"></span><span id="coachNameDisplay" style="text-transform:none;letter-spacing:0;font-weight:400;"></span></div>
     <div class="tabs">
       <div class="tab active" onclick="showCoachTab('attendance')">Attendance</div>
       <div class="tab" onclick="showCoachTab('assessment')">Assessment</div>
@@ -584,13 +634,37 @@ let attendanceState = {};
 
 const AGE_GROUPS = ['U8', 'U10', 'U12', 'U14', 'U16'];
 
+// ---- Light / dark theme ----
+const THEME_KEY = 'sacaTheme';
+function storedTheme() { try { return localStorage.getItem(THEME_KEY); } catch (e) { return null; } }
+function currentTheme() {
+  const s = storedTheme();
+  if (s === 'light' || s === 'dark') return s;
+  return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+function applyTheme(t) {
+  document.documentElement.setAttribute('data-theme', t);
+  const b = document.getElementById('themeToggle');
+  if (b) b.textContent = t === 'dark' ? '🌙' : '☀️';
+}
+function toggleTheme() {
+  const next = document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+  try { localStorage.setItem(THEME_KEY, next); } catch (e) { /* private mode: the choice simply won't persist */ }
+  applyTheme(next);
+}
+applyTheme(currentTheme());
+if (window.matchMedia) window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', e => {
+  const s = storedTheme();
+  if (s !== 'light' && s !== 'dark') applyTheme(e.matches ? 'dark' : 'light');
+});
+
 function init() {
   const badge = document.getElementById('envBadge');
   if (badge) {
     if (ENV === 'stg') {
-      badge.innerHTML = '<span style="background:#e0a000;color:#1a1a1a;font-weight:700;border-radius:4px;padding:1px 7px;margin-left:6px;">STG</span>';
+      badge.innerHTML = '<span style="background:var(--gold);color:var(--on-gold);font-weight:700;border-radius:4px;padding:1px 7px;margin-left:6px;">STG</span>';
     } else {
-      badge.innerHTML = '<span style="color:#1f9d55;font-weight:700;margin-left:6px;">PROD</span>';
+      badge.innerHTML = '<span style="color:var(--ok);font-weight:700;margin-left:6px;">PROD</span>';
     }
   }
   document.getElementById('adminDate').valueAsDate = new Date();
@@ -818,8 +892,8 @@ async function loadAdminPlayers() {
     const pAge = ageFromIc(player.ic, new Date().getFullYear());
     const icDisplay = player.ic ? ` | IC: ${player.ic}${pAge === null ? '' : '  ·  Age ' + pAge}` : '';
     const parentDisplay = player.parentContact ? ` | ${player.parentRelation || 'PARENT'}: ${player.parentContact}` : '';
-    const posBadge = player.position ? `<span style="font-size:10px;font-weight:700;color:#FFA700;border:1px solid #FFA700;border-radius:10px;padding:1px 7px;margin-left:6px;">${player.position === 'GK' ? 'GK' : 'OUT'}</span>` : '';
-    const infoLine = (icDisplay || parentDisplay) ? `<div style="font-size:11px;color:#999;margin-top:2px;">${icDisplay}${parentDisplay}</div>` : '';
+    const posBadge = player.position ? `<span style="font-size:10px;font-weight:700;color:var(--gold-ink);border:1px solid var(--gold);border-radius:10px;padding:1px 7px;margin-left:6px;">${player.position === 'GK' ? 'GK' : 'OUT'}</span>` : '';
+    const infoLine = (icDisplay || parentDisplay) ? `<div style="font-size:11px;color:var(--gray);margin-top:2px;">${icDisplay}${parentDisplay}</div>` : '';
     div.innerHTML = `
       <label style="display:flex;align-items:center;gap:8px;flex:1;">
         <input type="checkbox" class="player-check" data-id="${doc.id}" onchange="updateBulkDeleteBar()">
@@ -1080,22 +1154,22 @@ async function editPlayer(group, playerId) {
   modal.id = 'editPlayerModal';
   modal.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.8);display:flex;align-items:center;justify-content:center;z-index:9999;';
   modal.innerHTML = `
-    <div style="background:#1C1C1C;padding:25px;border-radius:10px;max-width:400px;width:90%;border:1px solid #444;">
-      <h3 style="margin-bottom:15px;color:#FFA700;">Edit Player Info</h3>
+    <div style="background:var(--dark-2);padding:25px;border-radius:10px;max-width:400px;width:90%;border:1px solid var(--line-strong);">
+      <h3 style="margin-bottom:15px;color:var(--gold-ink);">Edit Player Info</h3>
       <div style="margin-bottom:10px;">
-        <label style="display:block;color:#999;font-size:12px;margin-bottom:4px;">Name</label>
+        <label style="display:block;color:var(--gray);font-size:12px;margin-bottom:4px;">Name</label>
         <input type="text" id="editName" value="${player.name}" style="width:100%;" readonly>
       </div>
       <div style="margin-bottom:10px;">
-        <label style="display:block;color:#999;font-size:12px;margin-bottom:4px;">IC Number</label>
+        <label style="display:block;color:var(--gray);font-size:12px;margin-bottom:4px;">IC Number</label>
         <input type="text" id="editIC" value="${player.ic || ''}" placeholder="e.g. 123456-01-2345" style="width:100%;">
       </div>
       <div style="margin-bottom:10px;">
-        <label style="display:block;color:#999;font-size:12px;margin-bottom:4px;">Parent Contact</label>
+        <label style="display:block;color:var(--gray);font-size:12px;margin-bottom:4px;">Parent Contact</label>
         <input type="text" id="editParent" value="${player.parentContact || ''}" placeholder="e.g. 012-3456789" style="width:100%;">
       </div>
       <div style="margin-bottom:15px;">
-        <label style="display:block;color:#999;font-size:12px;margin-bottom:4px;">Relation</label>
+        <label style="display:block;color:var(--gray);font-size:12px;margin-bottom:4px;">Relation</label>
         <select id="editRelation" style="width:100%;">
           <option value="">- Select -</option>
           <option value="BAPA" ${player.parentRelation === 'BAPA' ? 'selected' : ''}>BAPA</option>
@@ -1103,7 +1177,7 @@ async function editPlayer(group, playerId) {
         </select>
       </div>
       <div style="margin-bottom:15px;">
-        <label style="display:block;color:#999;font-size:12px;margin-bottom:4px;">Position</label>
+        <label style="display:block;color:var(--gray);font-size:12px;margin-bottom:4px;">Position</label>
         <select id="editPosition" style="width:100%;">
           <option value="">- Select -</option>
           <option value="GK" ${player.position === 'GK' ? 'selected' : ''}>GK</option>
@@ -1186,7 +1260,7 @@ async function renderPlayerTable() {
   });
 
   if (bil === 0) {
-    tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;color:#999;">No players found</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;color:var(--gray);">No players found</td></tr>';
   }
 }
 
@@ -1230,7 +1304,7 @@ async function loadByAgeView() {
   const ages = Object.keys(ageMap).map(Number).sort((a, b) => a - b);
 
   if (ages.length === 0) {
-    container.innerHTML = '<p style="color:#999;text-align:center;padding:20px;">No players with IC numbers found. Please add IC numbers to player profiles.</p>';
+    container.innerHTML = '<p style="color:var(--gray);text-align:center;padding:20px;">No players with IC numbers found. Please add IC numbers to player profiles.</p>';
     return;
   }
 
@@ -1240,7 +1314,7 @@ async function loadByAgeView() {
     
     const section = document.createElement('div');
     section.style.marginBottom = '30px';
-    section.innerHTML = `<h4 style="color:#FFA700;margin-bottom:10px;">${age} TAHUN</h4>`;
+    section.innerHTML = `<h4 style="color:var(--gold-ink);margin-bottom:10px;">${age} TAHUN</h4>`;
     
     const table = document.createElement('table');
     table.style.minWidth = '600px';
@@ -1474,7 +1548,7 @@ function esc(s) {
 
 async function loadRubricViewer() {
   const container = document.getElementById('rubricViewer');
-  container.innerHTML = '<p style="color:#999;">Loading criteria…</p>';
+  container.innerHTML = '<p style="color:var(--gray);">Loading criteria…</p>';
   const rubricsRef = db.collection(ROOT).doc('rubrics').collection('items');
   let loaded = 0, missing = 0;
   let html = '';
@@ -1484,28 +1558,28 @@ async function loadRubricViewer() {
     if (!snap.exists) { missing++; continue; }
     loaded++;
     const r = snap.data();
-    html += `<div style="border:1px solid #444;border-radius:8px;padding:16px;margin-bottom:16px;background:#161616;">`;
+    html += `<div style="border:1px solid var(--line-strong);border-radius:8px;padding:16px;margin-bottom:16px;background:var(--panel-bg);">`;
     html += `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">`;
-    html += `<h4 style="color:#FFA700;">${esc(r.label || key)} criteria</h4>`;
+    html += `<h4 style="color:var(--gold-ink);">${esc(r.label || key)} criteria</h4>`;
     html += `<button class="btn-primary" style="font-size:12px;padding:6px 12px;margin:0;" onclick="editRubric('${key}')">✏️ Edit</button>`;
     html += `</div>`;
     (r.categories || []).forEach(cat => {
       const skillNames = (cat.skills || []).map(s => esc(s.name)).join(' · ');
       html += `<div style="margin-bottom:10px;">`;
-      html += `<div style="display:flex;justify-content:space-between;font-weight:700;color:#fff;">`;
-      html += `<span>${esc(cat.name)}</span><span style="color:#FFA700;">${Number(cat.weight) || 0}%</span></div>`;
-      html += `<div style="color:#999;font-size:13px;margin-top:2px;">${skillNames}</div>`;
+      html += `<div style="display:flex;justify-content:space-between;font-weight:700;color:var(--white);">`;
+      html += `<span>${esc(cat.name)}</span><span style="color:var(--gold-ink);">${Number(cat.weight) || 0}%</span></div>`;
+      html += `<div style="color:var(--gray);font-size:13px;margin-top:2px;">${skillNames}</div>`;
       html += `</div>`;
     });
     const wsum = (r.categories || []).reduce((a, c) => a + (Number(c.weight) || 0), 0);
-    html += `<div style="border-top:1px dashed #444;margin-top:8px;padding-top:6px;color:#999;font-size:12px;">Total weight: ${wsum}%${wsum !== 100 ? ' ⚠ should be 100%' : ''}</div>`;
+    html += `<div style="border-top:1px dashed var(--line-strong);margin-top:8px;padding-top:6px;color:var(--gray);font-size:12px;">Total weight: ${wsum}%${wsum !== 100 ? ' ⚠ should be 100%' : ''}</div>`;
     html += `</div>`;
   }
 
   if (loaded === 0) {
-    container.innerHTML = '<p style="color:#999;">No criteria found. Click <b>Initialize / Reset Criteria</b> to create them.</p>';
+    container.innerHTML = '<p style="color:var(--gray);">No criteria found. Click <b>Initialize / Reset Criteria</b> to create them.</p>';
   } else {
-    container.innerHTML = html + (missing ? `<p style="color:#e0a000;font-size:12px;">${missing} criteria set(s) missing — click Initialize to create all.</p>` : '');
+    container.innerHTML = html + (missing ? `<p style="color:var(--warn);font-size:12px;">${missing} criteria set(s) missing — click Initialize to create all.</p>` : '');
   }
 }
 
@@ -1550,18 +1624,18 @@ async function editRubric(key) {
 
 function renderRubricEditor() {
   const container = document.getElementById('rubricViewer');
-  let html = `<div style="border:1px solid #FFA700;border-radius:8px;padding:16px;background:#161616;">`;
+  let html = `<div style="border:1px solid var(--gold);border-radius:8px;padding:16px;background:var(--panel-bg);">`;
   html += `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:12px;">`;
-  html += `<div style="color:#FFA700;font-weight:800;">Editing: <input type="text" id="rubricLabel" value="${esc(rubricEdit.label)}" oninput="rubricEdit.label=this.value" style="width:180px;display:inline-block;margin-left:6px;"></div>`;
+  html += `<div style="color:var(--gold-ink);font-weight:800;">Editing: <input type="text" id="rubricLabel" value="${esc(rubricEdit.label)}" oninput="rubricEdit.label=this.value" style="width:180px;display:inline-block;margin-left:6px;"></div>`;
   html += `<span id="rubricTotal" style="font-weight:700;"></span>`;
   html += `</div>`;
 
   rubricEdit.categories.forEach((cat, ci) => {
-    html += `<div style="border:1px solid #444;border-radius:8px;padding:12px;margin-bottom:12px;background:#1e1e1e;">`;
+    html += `<div style="border:1px solid var(--line-strong);border-radius:8px;padding:12px;margin-bottom:12px;background:var(--card-2);">`;
     html += `<div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;">`;
     html += `<input type="text" value="${esc(cat.name)}" oninput="rubricEdit.categories[${ci}].name=this.value" placeholder="Category name" style="flex:1;">`;
     html += `<input type="number" value="${cat.weight}" min="0" max="100" oninput="rubricEdit.categories[${ci}].weight=Number(this.value)||0;updateRubricTotal()" style="width:70px;" title="Weight %">`;
-    html += `<span style="color:#999;">%</span>`;
+    html += `<span style="color:var(--gray);">%</span>`;
     html += `<button class="btn-danger" style="font-size:11px;padding:4px 8px;margin:0;" onclick="rubricRemoveCategory(${ci})">Remove</button>`;
     html += `</div>`;
     html += `<div style="padding-left:10px;">`;
@@ -1590,8 +1664,8 @@ function updateRubricTotal() {
   const el = document.getElementById('rubricTotal');
   if (!el || !rubricEdit) return;
   const wsum = (rubricEdit.categories || []).reduce((a, c) => a + (Number(c.weight) || 0), 0);
-  if (wsum === 100) { el.textContent = 'Total weight: 100%'; el.style.color = '#1f9d55'; }
-  else { el.textContent = 'Total weight: ' + wsum + '% (should be 100%)'; el.style.color = '#e0a000'; }
+  if (wsum === 100) { el.textContent = 'Total weight: 100%'; el.style.color = 'var(--ok)'; }
+  else { el.textContent = 'Total weight: ' + wsum + '% (should be 100%)'; el.style.color = 'var(--warn)'; }
 }
 
 function rubricAddCategory() {
@@ -1783,10 +1857,10 @@ async function openAssessForm() {
   const playerId = document.getElementById(assessCtx.player).value;
   const entry = assessEntryEl();
   if (!playerId) { entry.innerHTML = ''; assessMeta = null; return; }
-  entry.innerHTML = '<p style="color:#999;">Loading…</p>';
+  entry.innerHTML = '<p style="color:var(--gray);">Loading…</p>';
 
   const pSnap = await db.collection(ROOT).doc('players').collection(group).doc(playerId).get();
-  if (!pSnap.exists) { entry.innerHTML = '<p style="color:#e0a000;">Player not found.</p>'; return; }
+  if (!pSnap.exists) { entry.innerHTML = '<p style="color:var(--warn);">Player not found.</p>'; return; }
   const player = pSnap.data();
   const positionSet = !!player.position;
   const position = player.position || 'Outfield';
@@ -1803,7 +1877,7 @@ async function openAssessForm() {
     coachName = d.coachName || '';
   } else {
     const rSnap = await db.collection(ROOT).doc('rubrics').collection('items').doc(rubricKey).get();
-    if (!rSnap.exists) { entry.innerHTML = `<p style="color:#e0a000;">Criteria "${rubricKey}" not found. ${isAdmin ? 'Click <b>Initialize / Reset Criteria</b> first.' : 'Ask admin to initialize the criteria.'}</p>`; return; }
+    if (!rSnap.exists) { entry.innerHTML = `<p style="color:var(--warn);">Criteria "${rubricKey}" not found. ${isAdmin ? 'Click <b>Initialize / Reset Criteria</b> first.' : 'Ask admin to initialize the criteria.'}</p>`; return; }
     categories = rSnap.data().categories || [];
     state = {};
   }
@@ -1822,12 +1896,12 @@ async function openAssessForm() {
 function renderAssessForm(notes, focus, reco, editing, coachName) {
   const entry = assessEntryEl();
   const rubricLabel = assessMeta.rubricKey === 'gk' ? 'Goalkeeper' : 'Outfield';
-  let html = `<div style="border:1px solid #444;border-radius:8px;padding:16px;background:#161616;">`;
+  let html = `<div style="border:1px solid var(--line-strong);border-radius:8px;padding:16px;background:var(--panel-bg);">`;
   html += `<div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:10px;">`;
-  html += `<div><b style="color:#fff;font-size:1.1rem;">${esc(assessMeta.playerName)}</b> <span style="color:#999;">· ${assessMeta.group} · ${assessMeta.monthKey} · ${rubricLabel} criteria</span>${editing ? ' <span style="color:#1f9d55;font-size:12px;">· editing saved</span>' : ''}</div>`;
+  html += `<div><b style="color:var(--white);font-size:1.1rem;">${esc(assessMeta.playerName)}</b> <span style="color:var(--gray);">· ${assessMeta.group} · ${assessMeta.monthKey} · ${rubricLabel} criteria</span>${editing ? ' <span style="color:var(--ok);font-size:12px;">· editing saved</span>' : ''}</div>`;
   html += `<div class="comp-box"><div class="big comp-big"></div><div class="band comp-band"></div></div>`;
   html += `</div>`;
-  if (!assessMeta.positionSet) html += `<p style="color:#e0a000;font-size:12px;margin-bottom:10px;">⚠ Position not set for this player — using the Outfield criteria. Ask admin to set it in the Players tab if they are a goalkeeper.</p>`;
+  if (!assessMeta.positionSet) html += `<p style="color:var(--warn);font-size:12px;margin-bottom:10px;">⚠ Position not set for this player — using the Outfield criteria. Ask admin to set it in the Players tab if they are a goalkeeper.</p>`;
 
   assessCategories.forEach(cat => {
     html += `<div class="assess-cat"><div class="ch"><span>${esc(cat.name)}</span><span class="cw">${Number(cat.weight) || 0}%</span></div>`;
@@ -1840,11 +1914,11 @@ function renderAssessForm(notes, focus, reco, editing, coachName) {
     html += `</div>`;
   });
 
-  html += `<h4 style="color:#FFA700;margin:14px 0 6px;">Coach notes</h4>`;
+  html += `<h4 style="color:var(--gold-ink);margin:14px 0 6px;">Coach notes</h4>`;
   html += `<textarea class="assess-notes" placeholder="Strengths / observations" style="width:100%;min-height:60px;margin-bottom:8px;">${esc(notes)}</textarea>`;
   html += `<textarea class="assess-focus" placeholder="Focus area for next cycle" style="width:100%;min-height:48px;margin-bottom:8px;">${esc(focus)}</textarea>`;
   html += `<textarea class="assess-reco" placeholder="Recommendations" style="width:100%;min-height:48px;margin-bottom:12px;">${esc(reco)}</textarea>`;
-  html += `<div style="color:#999;font-size:12px;margin-bottom:14px;">Report card signature: <b style="color:#ddd;">${esc(coachName || 'Coach, Shah Alam City Academy')}</b>${coachName ? '' : ' <span style="color:#e0a000;">— set the coach name for ' + esc(assessMeta.group) + ' in the Coaches tab</span>'}</div>`;
+  html += `<div style="color:var(--gray);font-size:12px;margin-bottom:14px;">Report card signature: <b style="color:var(--muted-text);">${esc(coachName || 'Coach, Shah Alam City Academy')}</b>${coachName ? '' : ' <span style="color:var(--warn);">— set the coach name for ' + esc(assessMeta.group) + ' in the Coaches tab</span>'}</div>`;
   html += `<div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;align-items:center;">`;
   html += `<button class="btn-secondary" onclick="copyLastAssess()">Copy last month</button>`;
   if (assessCtxName === 'admin') html += `<button class="btn-secondary" onclick="generateReportCard()">Download Report Card (PDF)</button>`;
@@ -2282,7 +2356,7 @@ async function loadAdminAttendance() {
     const controls = editable ? `
       <button class="attendance-btn hadir ${status === 'hadir' ? 'selected' : ''}" onclick="toggleAttendance('${group}', '${doc.id}', 'hadir', this)">Present</button>
       <button class="attendance-btn tidak ${status === 'tidak' ? 'selected' : ''}" onclick="toggleAttendance('${group}', '${doc.id}', 'tidak', this)">Absent</button>` : `
-      <span style="font-size:13px;color:${status === 'hadir' ? '#25D366' : status === 'tidak' ? '#e05555' : '#999'};">${status === 'hadir' ? 'Present' : status === 'tidak' ? 'Absent' : 'Not marked'}</span>`;
+      <span style="font-size:13px;color:${status === 'hadir' ? 'var(--green)' : status === 'tidak' ? 'var(--red-bright)' : 'var(--gray)'};">${status === 'hadir' ? 'Present' : status === 'tidak' ? 'Absent' : 'Not marked'}</span>`;
     div.innerHTML = `<span class="player-name">${player.name}</span>${controls}`;
     list.appendChild(div);
   });
@@ -2447,15 +2521,15 @@ function renderReportTable() {
       <td>${r.hadir}</td>
       <td class="absent">${r.tidak}</td>
       <td>${r.pct}%</td>
-      <td style="color:${r.paidNum ? '#25D366' : '#ff6b6b'};">${formatFeeText(r)}</td>
+      <td style="color:${r.paidNum ? 'var(--green)' : 'var(--red-bright)'};">${formatFeeText(r)}</td>
       <td class="absent">${r.absentDates}</td>
     </tr>`;
   });
 
   if (reportAudience === 'management') {
-    html += `<tr style="font-weight:bold;border-top:2px solid #FFA700;">
+    html += `<tr style="font-weight:bold;border-top:2px solid var(--gold);">
       <td colspan="4" style="text-align:right;">Total Collected (Paid)</td>
-      <td style="color:#25D366;">RM${reportTotalPaid}</td>
+      <td style="color:var(--green);">RM${reportTotalPaid}</td>
       <td></td>
     </tr>`;
   }
@@ -2553,13 +2627,13 @@ async function loadFeeList() {
     div.style.justifyContent = 'flex-start';
     div.style.gap = '10px';
     
-    const nameSpan = `<span class="player-name" style="flex:1;min-width:150px;">${player.name} <small style="color:#999;">(${isScholarship ? 'Scholarship' : (player.fee || 'fee not set')})</small></span>`;
+    const nameSpan = `<span class="player-name" style="flex:1;min-width:150px;">${player.name} <small style="color:var(--gray);">(${isScholarship ? 'Scholarship' : (player.fee || 'fee not set')})</small></span>`;
     const receiptBtn = paid
       ? `<button class="btn-secondary" style="font-size:12px;padding:6px 12px;white-space:nowrap;" onclick="generateReceipt('${doc.id}','${player.name.replace(/'/g, "\\'")}','${isScholarship ? 'RM0' : (player.fee || 'RM120')}','${group}','${month}','${year}')">Receipt</button>`
       : `<span style="display:inline-block;width:72px;"></span>`;
     
     if (isScholarship) {
-      div.innerHTML = `${nameSpan}<span style="color:#25D366;font-weight:600;min-width:50px;">Paid</span>${receiptBtn}`;
+      div.innerHTML = `${nameSpan}<span style="color:var(--green);font-weight:600;min-width:50px;">Paid</span>${receiptBtn}`;
     } else {
       div.innerHTML = `${nameSpan}
         <label class="fee-radio" style="display:inline-flex;align-items:center;gap:4px;white-space:nowrap;">
