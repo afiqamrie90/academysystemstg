@@ -3,12 +3,16 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="favicon.png">
 <!--
   Parent Report Portal v1.19.0 (2026-12-01) — STG only. Shares the academy system's one release number with index.html.
-  - v1.19.0: light / dark dual mode. A sun-moon button (top right) flips the theme, the choice is saved in localStorage,
-    and with no saved choice the page follows the phone's own light/dark setting (prefers-color-scheme) — set before paint
-    so a light phone does not flash dark first. All colours now come from CSS variables; brand maroon/gold stay constant
-    while surfaces, ink and borders swap. Requested by parents who found the all-black portal hard to read in daylight.
+  - v1.19.0: light / dark dual mode. An iOS-style sun/moon switch (top right) flips the theme, the choice is saved in
+    localStorage, and with no saved choice the page follows the phone's own light/dark setting (prefers-color-scheme) — set
+    before paint so a light phone does not flash dark first. All colours now come from CSS variables; brand maroon/gold stay
+    constant, and --on-brand / --on-gold (ink sitting on a maroon or gold fill) never flip. The report card PDF is a printed
+    document and stays white in both themes; surfaces, ink and borders swap. Requested by parents who found the all-black
+    portal hard to read in daylight. Tab icon is the club crest (favicon.png).
   - Public page for parents: enter the child's IC / MyKad number, see ONLY that child's report card, pick a month, download the PDF.
   - No login, no shared list. A parent can never see another child's results — the card renders from one matched player record.
   - Reuses the app's own drawReportCard() + computeComposite/bandFor/categoryBreakdown/monthAttendanceStats/ageFromIc so the
