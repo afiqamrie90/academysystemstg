@@ -6,6 +6,15 @@
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="favicon.png">
 <!--
+  v1.20.0 (2026-12-01)
+  - Manage Players > Batch Add is now a real batch EDITOR ("Quick Edit All Players"). One line per player, columns
+    Name / IC / Parent contact / Relation / Position, separated by TAB (so a block copied from Excel or Google Sheets
+    pastes straight in) or by comma. A name that already exists in the group is updated instead of skipped, a new name
+    is added, and a blank column never overwrites what is already saved — so pasting names only still behaves like the
+    old list. Relation is accepted as BAPA/IBU and position as GK/Outfield (any case); anything else is reported and
+    left unchanged rather than written. A 12-digit IC is reformatted to 123456-01-2345 so the parent portal lookup and
+    the age-from-IC maths stay consistent. The Save summary now says added / updated / already correct.
+
   v1.19.0 (2026-12-01)
   - Light / dark dual mode on every screen (admin, coach, parent portal). An iOS-style sun/moon switch sits top-right beside
     Logout (top-right card corner on the parent page); the choice is saved in localStorage, and with no saved choice the
@@ -109,7 +118,7 @@
   - "View Details (Table)" toggle — Excel-style table view
   - "By Age" view — players grouped by actual age from IC (tab currently hidden)
 -->
-<title>Player Management - Shah Alam City Academy v1.19.0</title>
+<title>Player Management - Shah Alam City Academy v1.20.0</title>
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
 :root {
@@ -273,7 +282,7 @@ html[data-theme="dark"] .theme-switch .knob { left: 30px; }
       <h2>Player Management System</h2>
     </div>
   </div>
-  <p style="color:var(--gray);font-size:12px;margin-bottom:20px;">Version 1.19.0 <span id="envBadge"></span></p>
+  <p style="color:var(--gray);font-size:12px;margin-bottom:20px;">Version 1.20.0 <span id="envBadge"></span></p>
 
   <div id="loginView">
     <h3>Admin Login</h3>
@@ -333,11 +342,15 @@ html[data-theme="dark"] .theme-switch .knob { left: 30px; }
       </div>
 
       <div id="batchAddBox" class="hidden" style="margin:15px 0;padding:15px;background:var(--dark-2);border-radius:4px;border:1px solid var(--line-2);">
-        <h4>Quick Edit All Names</h4>
-        <textarea id="batchNames" rows="8" style="width:100%;padding:10px;font-size:14px;" placeholder="Enter one name per line"></textarea>
+        <h4>Quick Edit All Players</h4>
+        <textarea id="batchNames" rows="8" style="width:100%;padding:10px;font-size:14px;" placeholder="One player per line:&#10;Name [TAB] IC [TAB] Parent contact [TAB] Relation [TAB] Position&#10;AHMAD DANIAL	180305-10-5612	012-3456789	BAPA	Outfield"></textarea>
         <button class="btn-success" onclick="batchAddPlayers()">Save</button>
         <button class="btn-secondary" onclick="toggleBatchAdd()">Cancel</button>
-        <p style="color:var(--gray);font-size:12px;margin-top:5px;">One name per line. Existing names will not be duplicated.</p>
+        <p style="color:var(--gray);font-size:12px;margin-top:5px;">
+          Paste straight from Excel/Sheets (columns: Name, IC, Parent contact, Relation, Position) or type lines separated by commas.<br>
+          A name that already exists is <b>updated</b>; a new name is <b>added</b>. Leave a column blank to keep whatever is already saved — blank never overwrites.<br>
+          Relation: BAPA / IBU &nbsp;·&nbsp; Position: GK / Outfield &nbsp;·&nbsp; IC: 123456012345 is reformatted to 123456-01-2345.
+        </p>
       </div>
 
       <div id="playerList"></div>
@@ -1127,34 +1140,75 @@ function toggleBatchAdd() {
 async function batchAddPlayers() {
   const group = document.getElementById('adminAgeGroup').value;
   const raw = document.getElementById('batchNames').value;
-  const names = raw.split('\n').map(n => n.trim()).filter(n => n.length > 0);
-  
-  if (names.length === 0) {
-    alert('Please enter at least one name!');
+  const lines = raw.split('\n').map(l => l.trim()).filter(l => l.length > 0);
+
+  if (lines.length === 0) {
+    alert('Please enter at least one player!');
     return;
   }
-  
-  // Add new players only; existing names are skipped
+
+  const problems = [];
+  const rows = [];
+  lines.forEach((line, i) => {
+    const cells = (line.includes('\t') ? line.split('\t') : line.split(',')).map(c => c.trim());
+    const at = n => cells[n] || '';
+    if (!cells[0]) { problems.push(`line ${i + 1}: no name — skipped`); return; }
+
+    const relation = /^(BAPA|IBU)$/i.test(at(3)) ? at(3).toUpperCase() : '';
+    const position = /^GK$/i.test(at(4)) ? 'GK' : (/^OUTFIELD$/i.test(at(4)) ? 'Outfield' : '');
+    if (at(3) && !relation) problems.push(`line ${i + 1}: relation "${at(3)}" is not BAPA/IBU — left unchanged`);
+    if (at(4) && !position) problems.push(`line ${i + 1}: position "${at(4)}" is not GK/Outfield — left unchanged`);
+
+    rows.push({
+      name: cells[0],
+      ic: /^\d{12}$/.test(at(1)) ? at(1).slice(0, 6) + '-' + at(1).slice(6, 8) + '-' + at(1).slice(8) : at(1),
+      parentContact: at(2),
+      parentRelation: relation,
+      position
+    });
+  });
+
+  if (rows.length === 0) { alert(problems.join('\n')); return; }
+
+  // a name pasted twice in one block is one player — the later line fills in what the earlier one left blank
+  const byName = {};
+  rows.forEach(r => {
+    const key = r.name.toLowerCase();
+    if (byName[key]) Object.keys(r).forEach(f => { if (r[f]) byName[key][f] = r[f]; });
+    else byName[key] = r;
+  });
+
   const snapshot = await db.collection(ROOT).doc('players').collection(group).where('active', '==', true).get();
-  const batch = db.batch();
   const existing = {};
-  snapshot.forEach(doc => {
-    existing[doc.data().name.toLowerCase()] = doc.id;
-  });
-  
-  let added = 0;
-  names.forEach(name => {
-    if (!existing[name.toLowerCase()]) {
-      batch.set(db.collection(ROOT).doc('players').collection(group).doc(), {
-        name: name,
-        active: true
-      });
+  snapshot.forEach(doc => { existing[doc.data().name.toLowerCase()] = { id: doc.id, data: doc.data() }; });
+
+  const batch = db.batch();
+  let added = 0, updated = 0, unchanged = 0;
+  Object.keys(byName).forEach(key => {
+    const r = byName[key];
+    const ex = existing[key];
+
+    if (!ex) {
+      const newPlayer = { name: r.name, active: true };
+      ['ic', 'parentContact', 'parentRelation', 'position'].forEach(f => { if (r[f]) newPlayer[f] = r[f]; });
+      batch.set(db.collection(ROOT).doc('players').collection(group).doc(), newPlayer);
       added++;
+      return;
     }
+
+    const changes = {};
+    if (r.name !== ex.data.name) changes.name = r.name;
+    ['ic', 'parentContact', 'parentRelation', 'position'].forEach(f => {
+      if (r[f] && r[f] !== (ex.data[f] || '')) changes[f] = r[f];
+    });
+    if (Object.keys(changes).length === 0) { unchanged++; return; }
+    batch.update(db.collection(ROOT).doc('players').collection(group).doc(ex.id), changes);
+    updated++;
   });
-  
+
   await batch.commit();
-  alert(`${added} new player(s) added.`);
+  const summary = `${added} added, ${updated} updated, ${unchanged} already correct.`;
+  alert(problems.length ? summary + '\n\n' + problems.join('\n') : summary);
   document.getElementById('batchAddBox').classList.add('hidden');
   loadAdminPlayers();
 }
