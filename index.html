@@ -6,6 +6,15 @@
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="favicon.png">
 <!--
+  v1.21.0 (2026-12-01)
+  - Quick Edit All Players is now phone/iPad friendly — no TAB key needed. Columns also split on a comma or on
+    two-or-more spaces, and relation/position take their short and long spellings: BAPA/B/FATHER, IBU/I/MOTHER,
+    GK/G/GOALKEEPER/KEEPER/GOALIE, Outfield/O/OF/FIELD (any case). An IC column with no 6-digit run in it, or a
+    contact column with no digits, is reported and left untouched instead of being written as-is — that is the
+    usual symptom of typing one space where two were needed, and it used to land "BAPA" inside the IC field.
+    Note the trade-off: two-space separation cannot express an empty middle column, so use a comma or TAB when
+    skipping a column.
+
   v1.20.0 (2026-12-01)
   - Manage Players > Batch Add is now a real batch EDITOR ("Quick Edit All Players"). One line per player, columns
     Name / IC / Parent contact / Relation / Position, separated by TAB (so a block copied from Excel or Google Sheets
@@ -118,7 +127,7 @@
   - "View Details (Table)" toggle — Excel-style table view
   - "By Age" view — players grouped by actual age from IC (tab currently hidden)
 -->
-<title>Player Management - Shah Alam City Academy v1.20.0</title>
+<title>Player Management - Shah Alam City Academy v1.21.0</title>
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
 :root {
@@ -282,7 +291,7 @@ html[data-theme="dark"] .theme-switch .knob { left: 30px; }
       <h2>Player Management System</h2>
     </div>
   </div>
-  <p style="color:var(--gray);font-size:12px;margin-bottom:20px;">Version 1.20.0 <span id="envBadge"></span></p>
+  <p style="color:var(--gray);font-size:12px;margin-bottom:20px;">Version 1.21.0 <span id="envBadge"></span></p>
 
   <div id="loginView">
     <h3>Admin Login</h3>
@@ -343,13 +352,14 @@ html[data-theme="dark"] .theme-switch .knob { left: 30px; }
 
       <div id="batchAddBox" class="hidden" style="margin:15px 0;padding:15px;background:var(--dark-2);border-radius:4px;border:1px solid var(--line-2);">
         <h4>Quick Edit All Players</h4>
-        <textarea id="batchNames" rows="8" style="width:100%;padding:10px;font-size:14px;" placeholder="One player per line:&#10;Name [TAB] IC [TAB] Parent contact [TAB] Relation [TAB] Position&#10;AHMAD DANIAL	180305-10-5612	012-3456789	BAPA	Outfield"></textarea>
+        <textarea id="batchNames" rows="8" style="width:100%;padding:10px;font-size:14px;" placeholder="One player per line:&#10;Name, IC, Parent contact, Relation, Position&#10;AHMAD DANIAL	180305-10-5612	012-3456789	BAPA	Outfield&#10;or typed on a phone:  AHMAD DANIAL  180305105612  0123456789  B  GK"></textarea>
         <button class="btn-success" onclick="batchAddPlayers()">Save</button>
         <button class="btn-secondary" onclick="toggleBatchAdd()">Cancel</button>
         <p style="color:var(--gray);font-size:12px;margin-top:5px;">
-          Paste straight from Excel/Sheets (columns: Name, IC, Parent contact, Relation, Position) or type lines separated by commas.<br>
+          Columns are separated by <b>TAB</b> (paste straight from Excel/Sheets), a <b>comma</b>, or <b>two spaces</b> when typing on a phone.<br>
           A name that already exists is <b>updated</b>; a new name is <b>added</b>. Leave a column blank to keep whatever is already saved — blank never overwrites.<br>
-          Relation: BAPA / IBU &nbsp;·&nbsp; Position: GK / Outfield &nbsp;·&nbsp; IC: 123456012345 is reformatted to 123456-01-2345.
+          Relation: BAPA / IBU (also B, I, FATHER, MOTHER) &nbsp;·&nbsp; Position: GK (also G, GOALKEEPER, KEEPER) / Outfield (also O, OF, FIELD) — any case.<br>
+          IC: 180305105612 and 180305-10-5612 both work. With two-space separation you cannot skip a middle column — use a comma or TAB for that.
         </p>
       </div>
 
@@ -1137,6 +1147,23 @@ function toggleBatchAdd() {
   }
 }
 
+// Batch lines are parsed forgivingly on purpose — most of them are typed on a phone, where nobody
+// reaches for a TAB. Columns may be split by TAB, comma or two-or-more spaces, and relation/position
+// accept their short and long spellings.
+const BATCH_RELATION = { BAPA: 'BAPA', B: 'BAPA', FATHER: 'BAPA', IBU: 'IBU', I: 'IBU', MOTHER: 'IBU' };
+const BATCH_POSITION = { GK: 'GK', G: 'GK', GOALKEEPER: 'GK', KEEPER: 'GK', GOALIE: 'GK', OUTFIELD: 'Outfield', OF: 'Outfield', O: 'Outfield', FIELD: 'Outfield' };
+
+function splitBatchLine(line) {
+  if (line.includes('\t')) return line.split('\t');
+  if (line.includes(',')) return line.split(',');
+  return line.split(/\s{2,}/);
+}
+
+function batchIC(raw) {
+  const digits = raw.replace(/\D/g, '');
+  return digits.length === 12 ? digits.slice(0, 6) + '-' + digits.slice(6, 8) + '-' + digits.slice(8) : raw;
+}
+
 async function batchAddPlayers() {
   const group = document.getElementById('adminAgeGroup').value;
   const raw = document.getElementById('batchNames').value;
@@ -1150,22 +1177,23 @@ async function batchAddPlayers() {
   const problems = [];
   const rows = [];
   lines.forEach((line, i) => {
-    const cells = (line.includes('\t') ? line.split('\t') : line.split(',')).map(c => c.trim());
+    const cells = splitBatchLine(line).map(c => c.trim());
     const at = n => cells[n] || '';
     if (!cells[0]) { problems.push(`line ${i + 1}: no name — skipped`); return; }
 
-    const relation = /^(BAPA|IBU)$/i.test(at(3)) ? at(3).toUpperCase() : '';
-    const position = /^GK$/i.test(at(4)) ? 'GK' : (/^OUTFIELD$/i.test(at(4)) ? 'Outfield' : '');
-    if (at(3) && !relation) problems.push(`line ${i + 1}: relation "${at(3)}" is not BAPA/IBU — left unchanged`);
-    if (at(4) && !position) problems.push(`line ${i + 1}: position "${at(4)}" is not GK/Outfield — left unchanged`);
+    const relation = BATCH_RELATION[at(3).toUpperCase()] || '';
+    const position = BATCH_POSITION[at(4).toUpperCase()] || '';
+    if (at(3) && !relation) problems.push(`line ${i + 1}: relation "${at(3)}" is not BAPA/B or IBU/I — left unchanged`);
+    if (at(4) && !position) problems.push(`line ${i + 1}: position "${at(4)}" is not GK/G/goalkeeper or Outfield/O/field — left unchanged`);
 
-    rows.push({
-      name: cells[0],
-      ic: /^\d{12}$/.test(at(1)) ? at(1).slice(0, 6) + '-' + at(1).slice(6, 8) + '-' + at(1).slice(8) : at(1),
-      parentContact: at(2),
-      parentRelation: relation,
-      position
-    });
+    // a column that holds no digits at all is almost certainly the wrong column (spaces typed between
+    // the name and the next value) — report it instead of writing "BAPA" into the IC field
+    const ic = /\d{6}/.test(at(1)) ? batchIC(at(1)) : '';
+    const parent = /\d/.test(at(2)) ? at(2) : '';
+    if (at(1) && !ic) problems.push(`line ${i + 1}: "${at(1)}" is not an IC number — left unchanged`);
+    if (at(2) && !parent) problems.push(`line ${i + 1}: "${at(2)}" has no phone number — left unchanged`);
+
+    rows.push({ name: cells[0], ic, parentContact: parent, parentRelation: relation, position });
   });
 
   if (rows.length === 0) { alert(problems.join('\n')); return; }
